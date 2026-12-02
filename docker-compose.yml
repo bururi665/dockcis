@@ -1,0 +1,64 @@
+# DockCIS: агент (Go) + анализатор с веб-интерфейсом (Python).
+# Запуск: docker compose up -d --build, интерфейс — http://127.0.0.1:8080
+name: dockcis
+
+services:
+  agent:
+    build:
+      context: ./agent
+      args:
+        VERSION: "1.0.0"
+    image: dockcis/agent:1.0.0
+    # Агенту нужен сокет Docker: он принадлежит root, поэтому процесс работает
+    # с UID 0, но без capabilities, с ФС только для чтения и без новых привилегий.
+    user: "0:0"
+    environment:
+      DOCKCIS_AGENT_TOKEN: ${DOCKCIS_AGENT_TOKEN:-change-me}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    labels:
+      # Обоснованные исключения: сканеру нужен доступ к API Docker (5.32), а сокет
+      # принадлежит root (4.1); компенсирующие меры — read_only, cap_drop, no-new-privileges.
+      org.dockcis.waive: "5.32,4.1"
+    networks: [internal]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 64
+    restart: on-failure:5
+
+  analyzer:
+    build: ./analyzer
+    image: dockcis/analyzer:1.0.0
+    depends_on:
+      agent:
+        condition: service_healthy
+    environment:
+      DOCKCIS_AGENT_URL: http://agent:8081
+      DOCKCIS_AGENT_TOKEN: ${DOCKCIS_AGENT_TOKEN:-change-me}
+      DOCKCIS_API_TOKEN: ${DOCKCIS_API_TOKEN:-}
+      DOCKCIS_SCAN_CONTAINERS: ${DOCKCIS_SCAN_CONTAINERS:-}
+      DOCKCIS_SCAN_IMAGES: ${DOCKCIS_SCAN_IMAGES:-}
+    volumes:
+      - dockcis-data:/data
+    ports:
+      - "127.0.0.1:${DOCKCIS_PORT:-8080}:8080"
+    networks: [internal, public]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    restart: on-failure:5
+
+networks:
+  internal:
+    internal: true
+  public: {}
+
+volumes:
+  dockcis-data:

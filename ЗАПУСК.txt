@@ -1,0 +1,17 @@
+DockCIS (вариант 6) — запуск
+
+Нужен Docker Desktop (запущен) и интернет для первой сборки (~3-5 мин).
+
+1. Распаковать архив, открыть терминал в папке dockcis.
+2. docker compose up -d --build
+3. Открыть http://127.0.0.1:8080  ->  кнопка «Запустить сканирование».
+   Если порт 8080 занят:  в PowerShell  $env:DOCKCIS_PORT=8765; docker compose up -d --build
+
+Демо-стенд с небезопасными контейнерами (чтобы было что находить):
+   docker compose -f demo/docker-compose.yml up -d --build
+   затем снова «Запустить сканирование».
+«Исправление» демо и повторный скан (оценка растёт, видно сравнение):
+   docker compose -f demo/docker-compose.yml -f demo/docker-compose.remediated.yml up -d legacy-web
+
+Остановить:  docker compose down ;  docker compose -f demo/docker-compose.yml down
+API: http://127.0.0.1:8080/docs
