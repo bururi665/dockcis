@@ -1,0 +1,18 @@
+flowchart TB
+    browser["Браузер пользователя"]
+    subgraph host["Хост Docker (docker compose, проект dockcis)"]
+        subgraph pub["сеть public"]
+            an["analyzer<br/>FastAPI + Jinja2<br/>порт 127.0.0.1:8080"]
+        end
+        subgraph int["сеть internal (без выхода наружу)"]
+            ag["agent<br/>dockcis-agent serve<br/>:8081"]
+        end
+        vol[("том dockcis-data<br/>SQLite: история сканов")]
+        sock[["/var/run/docker.sock<br/>(только для агента)"]]
+        dockerd["dockerd"]
+    end
+    browser -- "HTTP: HTML, REST API" --> an
+    an -- "HTTP + Bearer-токен<br/>POST /v1/scan" --> ag
+    an --- vol
+    ag -- "Docker Engine API v1.47" --> sock
+    sock --- dockerd

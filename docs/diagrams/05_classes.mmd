@@ -1,0 +1,62 @@
+classDiagram
+    direction TB
+    class ScanService {
+        +run_scan(opts) ScanResult
+        +import_report(raw) ScanResult
+    }
+    class Analyzer {
+        +Catalog catalog
+        +EolDatabase eol
+        +analyze(raw) ScanResult
+    }
+    class Agent {
+        <<interface>>
+        +scan(opts) dict
+        +rules() list
+    }
+    class HttpAgent
+    class SubprocessAgent
+    class ScanStore {
+        +add(result) int
+        +get(id) ScanResult
+        +list(limit) list
+    }
+    class ScanResult {
+        +int id
+        +AgentReport report
+        +Score score
+        +failures() list
+    }
+    class AgentReport {
+        +HostInfo host
+        +Inventory inventory
+        +list findings
+        +list errors
+    }
+    class Score {
+        +float compliance
+        +str grade
+        +int risk
+    }
+    class Finding {
+        +str rule_id
+        +Severity severity
+        +Status status
+        +Target target
+        +str evidence
+        +str remediation
+    }
+    class DockerfileLinter {
+        +lint(text, name) list
+    }
+    ScanService o-- Analyzer
+    ScanService o-- ScanStore
+    ScanService o-- Agent
+    Agent <|.. HttpAgent
+    Agent <|.. SubprocessAgent
+    Analyzer ..> ScanResult : создаёт
+    ScanStore ..> ScanResult : хранит
+    ScanResult *-- AgentReport
+    ScanResult *-- Score
+    AgentReport *-- "0..*" Finding
+    DockerfileLinter ..> Finding : создаёт

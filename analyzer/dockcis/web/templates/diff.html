@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}DockCIS — сравнение #{{ d.base_id }} и #{{ d.head_id }}{% endblock %}
+{% block content %}
+<h1>Сравнение сканов #{{ d.base_id }} → #{{ d.head_id }}</h1>
+<div class="cards">
+  <div class="card"><span>Изменение соответствия</span><b class="{{ 'g-A' if d.compliance_delta >= 0 else 'g-F' }}">{{ '%+.1f' % d.compliance_delta }} п.п.</b></div>
+  <div class="card"><span>Новые нарушения</span><b class="g-F">{{ d.new_failures|length }}</b></div>
+  <div class="card"><span>Устранено</span><b class="g-A">{{ d.fixed|length }}</b></div>
+  <div class="card"><span>Остались</span><b>{{ d.still_failing }}</b></div>
+</div>
+{% for title, rows in [('Новые нарушения', d.new_failures), ('Устранённые нарушения', d.fixed)] %}
+<section class="panel">
+  <h2>{{ title }}</h2>
+  {% if rows %}
+  <table>
+    <tr><th>Правило</th><th>Критичность</th><th>Объект</th><th>Проверка</th></tr>
+    {% for e in rows %}
+    <tr><td><b>{{ e.rule_id }}</b></td><td><span class="sev sev-{{ e.severity.value }}">{{ e.severity.label }}</span></td>
+      <td><small>{{ e.target.kind }}</small> <code>{{ e.target.name }}</code></td><td>{{ e.title }}<br><small class="muted">{{ e.evidence }}</small></td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">Нет.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}

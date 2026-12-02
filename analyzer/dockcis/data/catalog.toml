@@ -1,0 +1,216 @@
+# Каталог рекомендаций по исправлению для правил CIS Docker Benchmark v1.6.0
+# и дополнительных проверок (EXT-*). Названия и критичность правил агента
+# задаются в Go-коде (dockcis-agent rules); здесь — тексты для отчётов.
+# Правила EXT-1 и EXT-2 выполняет анализатор, поэтому для них указаны все поля.
+
+[rules."2.1"]
+remediation = "Рассмотрите запуск демона в режиме rootless: компрометация демона тогда не даёт прав root на хосте."
+fix = "dockerd-rootless-setuptool.sh install"
+
+[rules."2.2"]
+remediation = "Запретите обмен трафиком между контейнерами в сети bridge по умолчанию; связывайте сервисы через пользовательские сети."
+fix = '/etc/docker/daemon.json: { "icc": false }'
+
+[rules."2.3"]
+remediation = "Запускайте демон с уровнем журналирования info: режим debug раскрывает в журналах лишние сведения."
+fix = '/etc/docker/daemon.json: { "log-level": "info", "debug": false }'
+
+[rules."2.5"]
+remediation = "Удалите реестры из списка insecure-registries и настройте на них TLS-сертификаты."
+fix = '/etc/docker/daemon.json: удалить ключ "insecure-registries"'
+
+[rules."2.6"]
+remediation = "Перейдите на драйвер overlay2: aufs устарел и не поддерживается современными ядрами."
+fix = '/etc/docker/daemon.json: { "storage-driver": "overlay2" }'
+
+[rules."2.7"]
+remediation = "Не открывайте API демона по TCP без взаимной TLS-аутентификации; предпочтительно использовать только локальный сокет или SSH."
+fix = "dockerd --tlsverify --tlscacert=ca.pem --tlscert=server-cert.pem --tlskey=server-key.pem -H=0.0.0.0:2376"
+
+[rules."2.9"]
+remediation = "Включите переназначение пользователей (userns-remap), чтобы root в контейнере соответствовал непривилегированному пользователю хоста."
+fix = '/etc/docker/daemon.json: { "userns-remap": "default" }'
+
+[rules."2.12"]
+remediation = "Подключите плагин авторизации (например, OPA), чтобы ограничить набор команд, доступных клиентам."
+fix = '/etc/docker/daemon.json: { "authorization-plugins": ["opa-docker-authz"] }'
+
+[rules."2.13"]
+remediation = "Настройте отправку журналов в централизованную систему (syslog, journald, fluentd, gelf), чтобы журналы не терялись при компрометации хоста."
+fix = '/etc/docker/daemon.json: { "log-driver": "syslog", "log-opts": { "syslog-address": "tcp://log.local:514" } }'
+
+[rules."2.15"]
+remediation = "Включите live-restore, чтобы перезапуск или обновление демона не останавливали контейнеры."
+fix = '/etc/docker/daemon.json: { "live-restore": true }'
+
+[rules."2.18"]
+remediation = "Отключите экспериментальные функции на серверах эксплуатации."
+fix = '/etc/docker/daemon.json: { "experimental": false }'
+
+[rules."4.1"]
+remediation = "Создайте в образе непривилегированного пользователя и переключитесь на него инструкцией USER; не переопределяйте его при запуске (--user 0)."
+fix = "RUN addgroup -S app && adduser -S -G app app\nUSER app"
+
+[rules."4.4"]
+remediation = "Регулярно пересобирайте образ от свежей версии базового образа и сканируйте его на уязвимости."
+fix = "docker build --pull --no-cache -t app:1.2.3 ."
+
+[rules."4.5"]
+remediation = "Включите проверку подписи образов (Docker Content Trust или cosign/Notation) в конвейере доставки."
+fix = "export DOCKER_CONTENT_TRUST=1"
+
+[rules."4.6"]
+remediation = "Добавьте инструкцию HEALTHCHECK, чтобы оркестратор мог обнаруживать неработоспособный сервис."
+fix = "HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://localhost:8080/health || exit 1"
+
+[rules."4.7"]
+remediation = "Выполняйте обновление индекса и установку пакетов в одной инструкции RUN, иначе кэш слоя закрепит устаревший индекс."
+fix = "RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*"
+
+[rules."4.9"]
+remediation = "Используйте COPY вместо ADD. Загружайте внешние файлы явно с проверкой контрольной суммы."
+fix = "RUN curl -fsSLo app.tgz https://example.com/app.tgz && echo \"<sha256>  app.tgz\" | sha256sum -c -"
+
+[rules."4.10"]
+remediation = "Не передавайте секреты через ENV, ARG и команды сборки — они остаются в метаданных образа. Используйте секреты BuildKit и секреты среды выполнения."
+fix = "RUN --mount=type=secret,id=token TOKEN=$(cat /run/secrets/token) ./build.sh"
+
+[rules."5.1"]
+remediation = "Если оркестрация Swarm не используется, выведите узел из Swarm: в этом режиме открываются дополнительные сетевые порты."
+fix = "docker swarm leave --force"
+
+[rules."5.2"]
+remediation = "Запускайте контейнер с профилем AppArmor (docker-default или собственным)."
+fix = "docker run --security-opt apparmor=docker-default ..."
+
+[rules."5.3"]
+remediation = "На хостах с SELinux задавайте метку безопасности контейнера."
+fix = "docker run --security-opt label=type:container_t ..."
+
+[rules."5.4"]
+remediation = "Сбросьте все capabilities и добавьте только необходимые для работы сервиса."
+fix = "docker run --cap-drop ALL --cap-add NET_BIND_SERVICE ...\n# compose: cap_drop: [ALL]"
+
+[rules."5.5"]
+remediation = "Не используйте --privileged: контейнер получает все capabilities и доступ ко всем устройствам хоста. Выдавайте только нужные права."
+fix = "docker run --cap-add <нужная_привилегия> ...  # вместо --privileged"
+
+[rules."5.6"]
+remediation = "Не монтируйте системные каталоги хоста (/, /etc, /proc, /sys, /dev, /boot, /usr, /lib). Передавайте конфигурацию через тома или конфиги."
+fix = "# compose: volumes: [ './config:/app/config:ro' ]"
+
+[rules."5.7"]
+remediation = "Не запускайте sshd в контейнере; для отладки используйте docker exec."
+fix = "docker exec -it <контейнер> sh"
+
+[rules."5.8"]
+remediation = "Публикуйте сервис на непривилегированном порту хоста (>=1024) или через обратный прокси."
+fix = "docker run -p 127.0.0.1:8080:80 ..."
+
+[rules."5.9"]
+remediation = "Публикуйте только порты, необходимые клиентам; внутренние порты оставляйте во внутренней сети."
+fix = "# compose: используйте expose вместо ports для внутренних сервисов"
+
+[rules."5.10"]
+remediation = "Не используйте сетевой режим host: контейнер получает доступ ко всем интерфейсам и службам хоста."
+fix = "# compose: networks: [backend] вместо network_mode: host"
+
+[rules."5.11"]
+remediation = "Ограничьте объём памяти контейнера, чтобы утечка или атака не исчерпала память хоста."
+fix = "docker run --memory 512m ...\n# compose: mem_limit: 512m"
+
+[rules."5.12"]
+remediation = "Задайте лимит или вес процессорного времени контейнера."
+fix = "docker run --cpus 1.0 ...\n# compose: cpus: 1.0"
+
+[rules."5.13"]
+remediation = "Монтируйте корневую файловую систему только для чтения, для записи выделяйте отдельные тома или tmpfs."
+fix = "docker run --read-only --tmpfs /tmp ...\n# compose: read_only: true"
+
+[rules."5.14"]
+remediation = "Привязывайте опубликованные порты к конкретному адресу хоста, а не ко всем интерфейсам."
+fix = "docker run -p 127.0.0.1:8080:8080 ..."
+
+[rules."5.15"]
+remediation = "Используйте политику перезапуска on-failure с ограничением числа попыток, чтобы сбойный контейнер не перезапускался бесконечно."
+fix = "docker run --restart on-failure:5 ...\n# compose: restart: on-failure:5"
+
+[rules."5.16"]
+remediation = "Не разделяйте пространство имён процессов с хостом (--pid=host)."
+fix = "# compose: удалить pid: host"
+
+[rules."5.17"]
+remediation = "Не разделяйте пространство имён IPC с хостом (--ipc=host)."
+fix = "# compose: удалить ipc: host"
+
+[rules."5.18"]
+remediation = "Не пробрасывайте устройства хоста без необходимости; если это нужно, ограничьте права (r, w, m)."
+fix = "docker run --device=/dev/ttyUSB0:/dev/ttyUSB0:r ..."
+
+[rules."5.19"]
+remediation = "При необходимости переопределите ulimit для контейнера, чтобы ограничить число файлов и процессов."
+fix = "docker run --ulimit nofile=1024:2048 ..."
+
+[rules."5.20"]
+remediation = "Не используйте режим распространения монтирования shared: изменения в контейнере становятся видны на хосте."
+fix = "docker run -v /data:/data:rprivate ..."
+
+[rules."5.21"]
+remediation = "Не разделяйте пространство имён UTS с хостом (--uts=host)."
+fix = "# compose: удалить uts: host"
+
+[rules."5.22"]
+remediation = "Не отключайте профиль seccomp: он блокирует около 44 опасных системных вызовов."
+fix = "# compose: удалить security_opt: [seccomp=unconfined]"
+
+[rules."5.25"]
+remediation = "Используйте родительскую cgroup по умолчанию, если нет обоснованной причины её менять."
+fix = "# удалить --cgroup-parent"
+
+[rules."5.26"]
+remediation = "Запретите процессам контейнера получать новые привилегии (setuid, setgid)."
+fix = "docker run --security-opt no-new-privileges:true ...\n# compose: security_opt: [no-new-privileges:true]"
+
+[rules."5.27"]
+remediation = "Настройте проверку состояния в образе (HEALTHCHECK) или при запуске контейнера."
+fix = "docker run --health-cmd 'wget -qO- http://localhost:8080/health || exit 1' --health-interval 30s ..."
+
+[rules."5.29"]
+remediation = "Ограничьте число процессов в контейнере, чтобы предотвратить fork-бомбу."
+fix = "docker run --pids-limit 100 ...\n# compose: pids_limit: 100"
+
+[rules."5.30"]
+remediation = "Подключайте контейнеры к пользовательским сетям вместо docker0: в них работает изоляция и встроенный DNS."
+fix = "docker network create app-net && docker run --network app-net ..."
+
+[rules."5.31"]
+remediation = "Не отключайте изоляцию пользователей для контейнера (--userns=host)."
+fix = "# compose: удалить userns_mode: host"
+
+[rules."5.32"]
+remediation = "Не монтируйте /var/run/docker.sock: доступ к сокету равнозначен правам root на хосте. Если доступ необходим (как самому агенту аудита), используйте прокси сокета с ограничением API и оформите исключение."
+fix = "# compose: labels: { org.dockcis.waive: \"5.32\" }  — только для обоснованных случаев"
+
+[rules."EXT-1"]
+title = "Базовый дистрибутив образа находится на поддержке"
+section = "EXT Дополнительные проверки"
+severity = "high"
+scope = "image"
+remediation = "Перейдите на поддерживаемую версию базового дистрибутива: после окончания поддержки исправления уязвимостей не выпускаются."
+fix = "FROM debian:12-slim  # вместо debian:10"
+
+[rules."EXT-2"]
+title = "Версия Docker Engine находится на поддержке"
+section = "EXT Дополнительные проверки"
+severity = "high"
+scope = "daemon"
+remediation = "Обновите Docker Engine до поддерживаемой версии: для устаревших веток исправления безопасности не выпускаются."
+fix = "apt-get install docker-ce  # или обновите Docker Desktop"
+
+[rules."EXT-3"]
+remediation = "Указывайте конкретную версию или дайджест образа, чтобы сборки были воспроизводимыми и не подтягивали непроверенные изменения."
+fix = "FROM nginx:1.27.2-alpine  # или nginx@sha256:..."
+
+[rules."EXT-4"]
+remediation = "Не объявляйте в образе порты удалённого администрирования (SSH, Telnet, RDP, VNC, Docker API)."
+fix = "# удалить EXPOSE 22"

@@ -1,0 +1,17 @@
+# Исправленная по рекомендациям DockCIS конфигурация legacy-web.
+# docker compose -f demo/docker-compose.yml -f demo/docker-compose.remediated.yml up -d legacy-web
+services:
+  legacy-web:
+    privileged: false
+    pid: !reset null
+    cap_add: !reset []
+    cap_drop: [ALL]
+    security_opt: !override ["no-new-privileges:true"]
+    ports: !override
+      - "127.0.0.1:8081:8000"
+    volumes: !reset []
+    read_only: true
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 100
+    restart: on-failure:5

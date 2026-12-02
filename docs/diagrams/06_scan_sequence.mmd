@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    actor U as Пользователь
+    participant W as Анализатор
+    participant A as Агент
+    participant D as Docker API
+    U->>W: POST /api/scans
+    W->>A: POST /v1/scan (токен)
+    A->>D: GET /version
+    par демон
+        A->>D: /info, /networks/bridge
+    and контейнеры
+        A->>D: inspect, top (N горутин)
+    and образы
+        A->>D: inspect, history, os-release
+    end
+    A->>A: Evaluate: 50 правил
+    A-->>W: отчёт dockcis.report/v1
+    W->>W: рекомендации, EOL-проверки
+    W->>W: оценка, сохранение в SQLite
+    W-->>U: 201 {id, оценка}
+    U->>W: GET /scans/{id}
+    W-->>U: страница результатов

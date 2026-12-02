@@ -1,0 +1,14 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Проверка
+    Проверка --> PASS: требование выполнено
+    Проверка --> FAIL: нарушение
+    Проверка --> WARN: нужен ручной анализ
+    Проверка --> INFO: справочные сведения
+    Проверка --> NA: неприменимо
+    Проверка --> ERROR: паника в правиле
+    FAIL --> WAIVED: метка org.dockcis.waive
+    WARN --> WAIVED: метка org.dockcis.waive
+    PASS --> [*]
+    FAIL --> [*]
+    WAIVED --> [*]

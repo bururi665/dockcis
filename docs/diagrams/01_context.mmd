@@ -1,0 +1,16 @@
+flowchart TB
+    admin(["Администратор<br/>безопасности"])
+    devops(["DevOps-инженер"])
+    ci["Конвейер CI/CD<br/>(GitHub Actions)"]
+    subgraph dockcis["Система DockCIS"]
+        analyzer["Анализатор<br/>(Python, FastAPI)"]
+        agent["Агент аудита<br/>(Go)"]
+    end
+    docker[("Docker Engine API:<br/>демон, образы, контейнеры")]
+    eol[("endoflife.date:<br/>сроки поддержки")]
+    admin -- "дашборд, отчёты" --> analyzer
+    devops -- "проверка Dockerfile" --> analyzer
+    ci -- "lint-dockerfile, SARIF" --> analyzer
+    analyzer -- "POST /v1/scan" --> agent
+    agent -- "HTTP API Docker" --> docker
+    analyzer -. "eol-update" .-> eol

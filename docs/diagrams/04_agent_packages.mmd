@@ -1,0 +1,18 @@
+flowchart TB
+    cmd["cmd/dockcis-agent<br/>CLI: scan, rules, serve"]
+    server["internal/server<br/>HTTP API, токен, один скан"]
+    scan["internal/scan<br/>Runner.Run"]
+    dockerapi["internal/dockerapi<br/>клиент Engine API<br/>unix / npipe / tcp+TLS"]
+    collector["internal/collector<br/>сбор фактов, ParallelMap"]
+    rules["internal/rules<br/>50 правил, Evaluate"]
+    report["internal/report<br/>JSON dockcis.report/v1"]
+    cmd --> server
+    cmd --> scan
+    server --> scan
+    scan --> collector
+    scan --> rules
+    scan --> report
+    collector --> dockerapi
+    scan --> dockerapi
+    rules --> collector
+    report --> rules

@@ -1,0 +1,53 @@
+# Демонстрационный стенд: заведомо небезопасные и защищённые контейнеры.
+# docker compose -f demo/docker-compose.yml up -d --build
+name: dockcis-demo
+
+services:
+  # Устаревший веб-сервер: типичные ошибки конфигурации из практики.
+  legacy-web:
+    build: ./legacy
+    image: dockcis-demo/legacy-web:latest
+    container_name: demo-legacy-web
+    privileged: true                      # 5.5
+    pid: host                             # 5.16
+    cap_add: [SYS_ADMIN]                  # 5.4
+    security_opt: ["seccomp=unconfined"]  # 5.22
+    ports:
+      - "80:8000"                         # 5.8, 5.14
+    volumes:
+      - /etc:/host/etc                    # 5.6
+      - /var/run/docker.sock:/var/run/docker.sock  # 5.32
+    restart: always                       # 5.15
+
+  # Фоновый обработчик: делит сетевое и IPC-пространство с хостом.
+  legacy-worker:
+    image: dockcis-demo/legacy-web:latest
+    container_name: demo-legacy-worker
+    depends_on: [legacy-web]
+    network_mode: host                    # 5.10
+    ipc: host                             # 5.17
+    uts: host                             # 5.21
+    command: ["sh", "-c", "while true; do sleep 3600; done"]
+    restart: unless-stopped               # 5.15
+
+  # Сервис, настроенный по рекомендациям CIS.
+  hardened-api:
+    build: ./hardened
+    image: dockcis-demo/hardened-api:1.0.0
+    container_name: demo-hardened-api
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.5
+    pids_limit: 50
+    ulimits:
+      nofile: { soft: 1024, hard: 2048 }
+    ports:
+      - "127.0.0.1:8088:8080"
+    networks: [backend]
+    restart: on-failure:5
+
+networks:
+  backend: {}

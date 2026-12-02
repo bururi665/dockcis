@@ -1,0 +1,21 @@
+flowchart TB
+    start(["Начало сбора"]) --> daemon["Параллельно: /version, /info,<br/>сеть bridge (3 горутины)"]
+    daemon --> fork{{"Разветвление"}}
+    fork --> lc["GET /containers/json?all=1"]
+    fork --> li["GET /images/json<br/>(или заданный список)"]
+    lc --> fc["Отбросить временные контейнеры<br/>(метка org.dockcis.probe)<br/>и не попавшие в фильтр"]
+    fc --> pc["ParallelMap: N воркеров<br/>inspect + top (если запущен)"]
+    li --> pi["ParallelMap: N воркеров<br/>inspect + history"]
+    pi --> deep{"Режим --deep?"}
+    deep -- "да" --> osr["Временный контейнер →<br/>GET /archive /etc/os-release<br/>→ удаление"]
+    deep -- "нет" --> joinI["Факты об образах"]
+    osr --> joinI
+    pc --> err{"Ошибка объекта?"}
+    err -- "404 — объект удалён" --> skip["Пропустить"]
+    err -- "иная" --> rec["Записать в Snapshot.Errors"]
+    err -- "нет" --> joinC["Факты о контейнерах"]
+    skip --> joinC
+    rec --> joinC
+    joinI --> join{{"Слияние"}}
+    joinC --> join
+    join --> fin(["Snapshot готов"])

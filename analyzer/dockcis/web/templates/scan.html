@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}DockCIS — скан #{{ r.id }}{% endblock %}
+{% block content %}
+{% set s = r.score %}
+<div class="head">
+  <div>
+    <h1>Скан #{{ r.id }} — {{ r.report.host.name }}</h1>
+    <p class="muted">{{ r.report.benchmark }} · Docker {{ r.report.host.server_version }} (API {{ r.report.host.api_version }}) ·
+      {{ r.report.started_at.strftime('%d.%m.%Y %H:%M:%S') }} UTC · {{ r.report.duration_ms }} мс</p>
+  </div>
+  <div class="downloads">Отчёт:
+    <a href="/scans/{{ r.id }}/report.html" target="_blank">HTML</a>
+    <a href="/scans/{{ r.id }}/report.json">JSON</a>
+    <a href="/scans/{{ r.id }}/report.sarif">SARIF</a>
+    <a href="/scans/{{ r.id }}/report.csv">CSV</a>
+  </div>
+</div>
+
+<div class="cards">
+  <div class="card"><span>Оценка</span><b class="grade g-{{ s.grade }}">{{ s.grade }}</b></div>
+  <div class="card"><span>Соответствие</span><b>{{ '%.1f' % s.compliance }}%</b><small>риск {{ s.risk }}</small></div>
+  <div class="card"><span>Нарушения</span><b>{{ s.by_status.get('FAIL', 0) }}</b>
+    <small>крит. {{ s.failed_by_severity.critical }} · выс. {{ s.failed_by_severity.high }}</small></div>
+  <div class="card"><span>Объекты</span><b>{{ r.report.inventory.images|length }} / {{ r.report.inventory.containers|length }}</b><small>образов / контейнеров</small></div>
+</div>
+
+<div class="grid2">
+  <section class="panel"><div class="donut-row">{{ donut }}<div class="legend">
+    {% for st, color in colors.items() if s.by_status.get(st) %}
+    <div><i style="background: {{ color }}"></i>{{ st }} — {{ s.by_status[st] }}</div>
+    {% endfor %}</div></div></section>
+  <section class="panel">{{ bars }}</section>
+</div>
+
+<section class="panel">
+  <h2>Объекты</h2>
+  <table>
+    <tr><th>Тип</th><th>Объект</th><th>Соответствие</th><th>FAIL</th><th>Худшее нарушение</th></tr>
+    {% for t in s.targets %}
+    <tr><td>{{ t.kind }}</td><td><a href="?q={{ t.name|urlencode }}"><code>{{ t.name }}</code></a></td>
+      <td>{{ '%.0f' % t.compliance }}%</td><td>{{ t.failed }}</td>
+      <td>{% if t.worst %}<span class="sev sev-{{ t.worst.value }}">{{ t.worst.label }}</span>{% else %}—{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Результаты проверок ({{ items|length }})</h2>
+  <form class="filters" method="get">
+    <select name="status"><option value="">все статусы</option>
+      {% for st in statuses %}<option {% if filters.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}</select>
+    <select name="severity"><option value="">любая критичность</option>
+      {% for sv in severities %}<option {% if filters.severity == sv %}selected{% endif %}>{{ sv }}</option>{% endfor %}</select>
+    <select name="kind"><option value="">все объекты</option>
+      {% for k in ['daemon', 'image', 'container'] %}<option {% if filters.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select>
+    <input type="search" name="q" value="{{ filters.q }}" placeholder="правило, объект, текст">
+    <button class="btn btn-light" type="submit">Применить</button>
+    <a href="/scans/{{ r.id }}">сбросить</a>
+  </form>
+  <table class="findings">
+    <tr><th>Статус</th><th>Правило</th><th>Критичность</th><th>Объект</th><th>Проверка и рекомендация</th></tr>
+    {% for f in items %}
+    <tr>
+      <td><span class="st" style="background: {{ colors[f.status.value] }}">{{ f.status.value }}</span></td>
+      <td><b>{{ f.rule_id }}</b></td>
+      <td><span class="sev sev-{{ f.severity.value }}">{{ f.severity.label }}</span></td>
+      <td><small>{{ f.target.kind }}</small><br><code>{{ f.target.name }}</code></td>
+      <td>{{ f.title }}<br><small class="muted">{{ f.evidence }}</small>
+        {% if f.status.value in ['FAIL', 'WARN'] and f.remediation %}
+        <details><summary>Как исправить</summary><p>{{ f.remediation }}</p>{% if f.fix %}<pre>{{ f.fix }}</pre>{% endif %}</details>
+        {% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+{% if r.report.errors %}
+<section class="panel"><h2>Ошибки сбора</h2><ul>{% for e in r.report.errors %}<li>{{ e }}</li>{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

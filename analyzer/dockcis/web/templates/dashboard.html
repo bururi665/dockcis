@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}DockCIS — дашборд{% endblock %}
+{% block content %}
+<div class="head">
+  <div>
+    <h1>Соответствие CIS Docker Benchmark</h1>
+    <p class="muted">Агент: {{ agent or "не настроен (доступен только импорт отчётов)" }}</p>
+  </div>
+  <button class="btn" data-run-scan {% if not agent %}disabled{% endif %}>Запустить сканирование</button>
+</div>
+
+{% if not latest %}
+<div class="empty">
+  <h2>Сканирований пока нет</h2>
+  <p>Нажмите «Запустить сканирование» или импортируйте отчёт агента через
+     <code>POST /api/scans/import</code>.</p>
+</div>
+{% else %}
+{% set s = latest.score %}
+<div class="cards">
+  <div class="card"><span>Оценка</span><b class="grade g-{{ s.grade }}">{{ s.grade }}</b></div>
+  <div class="card"><span>Соответствие</span><b>{{ '%.1f' % s.compliance }}%</b><small>скан #{{ latest.id }}</small></div>
+  <div class="card"><span>Нарушения</span><b>{{ s.by_status.get('FAIL', 0) }}</b>
+    <small>крит. {{ s.failed_by_severity.critical }} · выс. {{ s.failed_by_severity.high }} · ср. {{ s.failed_by_severity.medium }}</small></div>
+  <div class="card"><span>Объекты</span><b>{{ latest.report.inventory.images|length }} / {{ latest.report.inventory.containers|length }}</b>
+    <small>образов / контейнеров · Docker {{ latest.report.host.server_version }}</small></div>
+</div>
+
+<div class="grid2">
+  <section class="panel">
+    <h2>Результаты последнего скана</h2>
+    <div class="donut-row">{{ donut }}<div class="legend">
+      {% for st, color in colors.items() if s.by_status.get(st) %}
+      <div><i style="background: {{ color }}"></i>{{ st }} — {{ s.by_status[st] }}</div>
+      {% endfor %}</div></div>
+  </section>
+  <section class="panel">
+    <h2>Соответствие по разделам</h2>
+    {{ bars }}
+  </section>
+</div>
+
+<section class="panel">
+  <h2>Динамика соответствия, %</h2>
+  {{ trend }}
+</section>
+
+<section class="panel">
+  <h2>Наиболее критичные нарушения <a class="more" href="/scans/{{ latest.id }}?status=FAIL">все →</a></h2>
+  <table>
+    <tr><th>Правило</th><th>Критичность</th><th>Объект</th><th>Проверка</th></tr>
+    {% for f in failures %}
+    <tr><td><b>{{ f.rule_id }}</b></td><td><span class="sev sev-{{ f.severity.value }}">{{ f.severity.label }}</span></td>
+      <td><small>{{ f.target.kind }}</small><br><code>{{ f.target.name }}</code></td>
+      <td>{{ f.title }}<br><small class="muted">{{ f.evidence }}</small></td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="panel">
+  <h2>История сканирований</h2>
+  <form action="/diff" method="get" class="diff-form">
+    <table>
+      <tr><th>База</th><th>Сравнить</th><th>№</th><th>Время (UTC)</th><th>Хост</th><th>Оценка</th><th>Соответствие</th><th>FAIL</th><th>Критич.</th><th>Объекты</th></tr>
+      {% for sc in scans %}
+      <tr>
+        <td><input type="radio" name="base" value="{{ sc.id }}" {% if loop.index == 2 %}checked{% endif %}></td>
+        <td><input type="radio" name="head" value="{{ sc.id }}" {% if loop.first %}checked{% endif %}></td>
+        <td><a href="/scans/{{ sc.id }}">#{{ sc.id }}</a></td>
+        <td>{{ sc.analyzed_at.strftime('%d.%m.%Y %H:%M') }}</td><td>{{ sc.host }}</td>
+        <td><b class="g-{{ sc.grade }}">{{ sc.grade }}</b></td><td>{{ '%.1f' % sc.compliance }}%</td>
+        <td>{{ sc.failed }}</td><td>{{ sc.critical }}</td><td>{{ sc.images }} / {{ sc.containers }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% if scans|length > 1 %}<button class="btn btn-light" type="submit">Сравнить выбранные</button>{% endif %}
+  </form>
+</section>
+{% endif %}
+{% endblock %}

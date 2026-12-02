@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}DockCIS — проверка Dockerfile{% endblock %}
+{% block content %}
+<h1>Проверка Dockerfile до сборки</h1>
+<p class="muted">Правила раздела 4 CIS Docker Benchmark (4.1, 4.6, 4.7, 4.9, 4.10) и дополнительные EXT-3, EXT-4.</p>
+<div class="grid2">
+  <section class="panel">
+    <textarea id="df-content" spellcheck="false">FROM python:latest
+ENV DB_PASSWORD=changeme
+RUN apt-get update
+ADD https://example.com/tool.tar.gz /opt/
+EXPOSE 22 8000
+CMD ["python", "app.py"]</textarea>
+    <button class="btn" id="df-run">Проверить</button>
+  </section>
+  <section class="panel">
+    <div id="df-score" class="muted">Результат появится здесь.</div>
+    <table id="df-table" hidden>
+      <thead><tr><th>Статус</th><th>Правило</th><th>Строка</th><th>Проверка</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

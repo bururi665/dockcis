@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Отчёт DockCIS — {{ r.report.host.name }}</title>
+<style>
+  :root { --fg:#1f2933; --muted:#616e7c; --line:#d9e2ec; --bg:#f5f7fa; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 "Segoe UI", Arial, sans-serif; color: var(--fg); margin: 0; background: var(--bg); }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 10px; }
+  .muted { color: var(--muted); }
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .card b { display: block; font-size: 26px; }
+  .grade { font-size: 40px !important; }
+  .grade-A, .grade-B { color: #2e7d32; } .grade-C { color: #f9a825; } .grade-D, .grade-F { color: #c62828; }
+  .row { display: grid; grid-template-columns: 220px 1fr; gap: 16px; align-items: center;
+         background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #eef2f7; font-weight: 600; }
+  .sev { font-weight: 600; text-transform: uppercase; font-size: 12px; }
+  .sev-critical { color: #b71c1c; } .sev-high { color: #c62828; } .sev-medium { color: #ef6c00; } .sev-low { color: #546e7a; }
+  .st { display: inline-block; padding: 1px 7px; border-radius: 10px; color: #fff; font-size: 12px; font-weight: 600; }
+  code, pre { font-family: Consolas, monospace; font-size: 12px; }
+  pre { background: #f0f4f8; padding: 6px 8px; margin: 4px 0 0; white-space: pre-wrap; }
+  details { background: #fff; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; padding: 8px 12px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .legend span { margin-right: 12px; } .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; }
+  @media print { body { background: #fff; } details { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Отчёт об аудите конфигурации Docker</h1>
+  <div class="muted">
+    {{ r.report.benchmark }} · хост <b>{{ r.report.host.name }}</b> · Docker {{ r.report.host.server_version }}
+    (API {{ r.report.host.api_version }}) · {{ r.report.host.operating_system }}<br>
+    Сканирование {{ r.report.started_at.strftime('%d.%m.%Y %H:%M:%S') }} UTC, длительность {{ r.report.duration_ms }} мс ·
+    агент {{ r.report.tool.name }} {{ r.report.tool.version }}, анализатор DockCIS {{ version }}
+  </div>
+
+  <div class="cards">
+    <div class="card"><span class="muted">Оценка</span><b class="grade grade-{{ r.score.grade }}">{{ r.score.grade }}</b></div>
+    <div class="card"><span class="muted">Соответствие</span><b>{{ '%.1f' % r.score.compliance }}%</b></div>
+    <div class="card"><span class="muted">Нарушений (FAIL)</span><b>{{ r.score.by_status.get('FAIL', 0) }}</b>
+      <span class="muted">критических {{ r.score.failed_by_severity.critical }}, высоких {{ r.score.failed_by_severity.high }}</span></div>
+    <div class="card"><span class="muted">Объекты</span><b>{{ r.report.inventory.images|length }} / {{ r.report.inventory.containers|length }}</b>
+      <span class="muted">образов / контейнеров</span></div>
+  </div>
+
+  <div class="row">
+    <div>{{ donut }}</div>
+    <div>
+      {{ bars }}
+      <div class="legend muted">
+        {% for st, color in colors.items() if r.score.by_status.get(st) %}
+          <span><i style="background: {{ color }}"></i>{{ st }} {{ r.score.by_status[st] }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <h2>Нарушения и рекомендации ({{ failures|length }})</h2>
+  {% if failures %}
+  <table>
+    <tr><th style="width:60px">Правило</th><th style="width:90px">Критичность</th><th style="width:170px">Объект</th><th>Описание и рекомендация</th></tr>
+    {% for f in failures %}
+    <tr>
+      <td><b>{{ f.rule_id }}</b></td>
+      <td class="sev sev-{{ f.severity.value }}">{{ f.severity.label }}</td>
+      <td>{{ f.target.kind }}<br><code>{{ f.target.name }}</code></td>
+      <td><b>{{ f.title }}</b><br><span class="muted">{{ f.evidence }}</span>
+        {% if f.remediation %}<br>{{ f.remediation }}{% endif %}
+        {% if f.fix %}<pre>{{ f.fix }}</pre>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}
+  <p>Нарушений не обнаружено.</p>
+  {% endif %}
+
+  <h2>Результаты по объектам</h2>
+  {% for (kind, name), items in by_target.items() %}
+  <details>
+    <summary>{{ kind }}: {{ name }} — FAIL {{ items|selectattr('status', 'equalto', 'FAIL')|list|length }} из {{ items|length }}</summary>
+    <table>
+      <tr><th style="width:60px">Правило</th><th style="width:80px">Статус</th><th>Проверка</th><th>Обоснование</th></tr>
+      {% for f in items %}
+      <tr><td>{{ f.rule_id }}</td>
+        <td><span class="st" style="background: {{ colors[f.status.value] }}">{{ f.status.value }}</span></td>
+        <td>{{ f.title }}</td><td class="muted">{{ f.evidence }}</td></tr>
+      {% endfor %}
+    </table>
+  </details>
+  {% endfor %}
+
+  <h2>Инвентаризация</h2>
+  <table>
+    <tr><th>Образ</th><th>Пользователь</th><th>Базовая ОС</th><th>Размер</th><th>Создан</th></tr>
+    {% for img in r.report.inventory.images %}
+    <tr><td><code>{{ img.name }}</code></td><td>{{ img.user or 'root' }}</td>
+      <td>{{ (img.os_release or {}).get('PRETTY_NAME', '—') }}</td>
+      <td>{{ (img.size_bytes / 1048576)|round(1) }} МиБ</td><td>{{ img.created[:10] }}</td></tr>
+    {% endfor %}
+  </table>
+  <br>
+  <table>
+    <tr><th>Контейнер</th><th>Образ</th><th>Состояние</th></tr>
+    {% for c in r.report.inventory.containers %}
+    <tr><td><code>{{ c.name }}</code></td><td>{{ c.image }}</td><td>{{ c.state }}</td></tr>
+    {% endfor %}
+  </table>
+  {% if r.report.errors %}
+  <h2>Ошибки сбора</h2>
+  <ul>{% for e in r.report.errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  {% endif %}
+</main>
+</body>
+</html>
